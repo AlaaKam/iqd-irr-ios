@@ -60,7 +60,9 @@ struct MainView: View {
 
     @State private var tick = 0                 // bump to redraw saved rates
     @State private var loading = false
-    @State private var usd = "", iqd = "", toman = ""
+    @State private var usd = ""
+    @State private var iqd = ""
+    @State private var toman = ""
     @State private var lastEdited: Field = .usd
     @State private var toast: String?
     @State private var manualKey: RateKey?
