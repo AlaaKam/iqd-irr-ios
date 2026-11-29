@@ -1,0 +1,50 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build app (unsigned)
+        run: |
+          xcodebuild -project IQDIRR.xcodeproj -scheme IQDIRR -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath build/IQDIRR.xcarchive archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -60; tail -40 build.log; exit 1; }
+          grep -E "warning:" build.log | sort -u | head -30 || true
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/IQDIRR.xcarchive/Products/Applications/IQDIRR.app Payload/
+          echo "Widget inside the app:"; ls Payload/IQDIRR.app/PlugIns
+          zip -qry IQD-IRR-Rates.ipa Payload
+          ls -la IQD-IRR-Rates.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IQD-IRR-Rates-ipa
+          path: IQD-IRR-Rates.ipa
+
+      - name: Publish as the "latest" release (direct download link)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest IQD-IRR-Rates.ipa --title "IQD ⇄ IRR — latest iPhone build" \
+            --notes "Unsigned IPA. Open it in your signing app, sign (include extensions/plugins), and install."
