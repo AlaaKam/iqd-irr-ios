@@ -51,6 +51,12 @@ struct RoundButton<Content: View>: View {
 
 // MARK: - Main screen
 
+/// Height of the rates card, so the converter card can match it.
+struct CardHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
 enum Field: Int { case usd = 0, iqd, toman }
 
 struct MainView: View {
@@ -67,7 +73,7 @@ struct MainView: View {
     @State private var toast: String?
     @State private var manualKey: RateKey?
     @State private var manualText = ""
-    @State private var showAbout = false
+    @State private var rateCardHeight: CGFloat = 0
     @State private var chartTab: Int?
     @State private var showSettings = false
     @FocusState private var focused: Field?
@@ -78,7 +84,11 @@ struct MainView: View {
                 VStack(spacing: 18) {
                     header
                     rateCard
+                        .background(GeometryReader { g in
+                            Color.clear.preference(key: CardHeightKey.self, value: g.size.height)
+                        })
                     converter
+                    thousandBox
                     Text("Designed and programmed by AK")
                         .font(appFont(12, .en))
                         .kerning(0.8)
@@ -86,12 +96,22 @@ struct MainView: View {
                                                         startPoint: .leading, endPoint: .trailing))
                         .environment(\.layoutDirection, .leftToRight)
                         .padding(.top, 4)
+                        .onTapGesture { focused = nil }
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 16)
+                // Tapping the empty space between cards closes the keyboard.
+                .background(Color.clear.contentShape(Rectangle()).onTapGesture { focused = nil })
                 .id(tick)
             }
-            .scrollDismissesKeyboard(.interactively)
+            .onPreferenceChange(CardHeightKey.self) { rateCardHeight = $0 }
+            .scrollDismissesKeyboard(.immediately)
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button(S.done(l)) { focused = nil }.font(.system(size: 17, weight: .semibold))
+                }
+            }
             .background(Theme.screen.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: Binding(get: { chartTab != nil }, set: { if !$0 { chartTab = nil } })) {
@@ -108,9 +128,6 @@ struct MainView: View {
             Button(S.save(l)) { saveManual() }
             Button(S.cancel(l), role: .cancel) {}
         }
-        .alert(S.about(l), isPresented: $showAbout) {
-            Button(S.ok(l), role: .cancel) {}
-        } message: { Text(S.aboutText(l)) }
         .onAppear {
             Notifier.requestPermission()
             if Date().timeIntervalSince(Rates.time ?? .distantPast) > 5 * 60 { refresh(userAsked: false) }
@@ -133,19 +150,6 @@ struct MainView: View {
                     .font(appFont(12, l)).foregroundColor(Theme.muted).lineLimit(2)
             }
             Spacer(minLength: 4)
-            Menu {
-                ForEach(Lang.allCases) { lang in
-                    Button { langRaw = lang.rawValue; WidgetCenter.shared.reloadAllTimelines() } label: {
-                        if lang == l { Label(lang.name, systemImage: "checkmark") } else { Text(lang.name) }
-                    }
-                }
-                Divider()
-                Button(S.about(l)) { showAbout = true }
-            } label: {
-                Text(l.pill).font(appFont(15, l, bold: true)).foregroundColor(.white)
-                    .frame(minWidth: 42, minHeight: 42).padding(.horizontal, 4)
-                    .background(Capsule().fill(Theme.glass).overlay(Capsule().stroke(Theme.glassStroke)))
-            }
             RoundButton(action: { showSettings = true }) {
                 Image(systemName: "gearshape.fill").foregroundColor(.white)
             }
@@ -208,21 +212,25 @@ struct MainView: View {
     // MARK: converter
 
     private var converter: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("🇺🇸  " + S.usdLabel(l)).font(appFont(14, l)).foregroundColor(Theme.muted)
+                Text("🇺🇸  " + S.usdLabel(l)).font(appFont(13, l)).foregroundColor(Theme.muted)
+                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).onTapGesture { focused = nil }
                 Spacer()
-                RoundButton(size: 38, action: shareScreenshot) {
-                    Image(systemName: "camera.fill").font(.system(size: 15)).foregroundColor(Theme.green)
+                RoundButton(size: 32, action: shareScreenshot) {
+                    Image(systemName: "camera.fill").font(.system(size: 13)).foregroundColor(Theme.green)
                 }
             }
             field(.usd, text: $usd, unit: "$")
-            Text("🇮🇶  " + S.iqdLabel(l)).font(appFont(14, l)).foregroundColor(Theme.muted)
+            Text("🇮🇶  " + S.iqdLabel(l)).font(appFont(13, l)).foregroundColor(Theme.muted)
+                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).onTapGesture { focused = nil }
             field(.iqd, text: $iqd, unit: S.iqdUnit(l))
-            Text("🇮🇷  " + S.tomanLabel(l)).font(appFont(14, l)).foregroundColor(Theme.muted)
+            Text("🇮🇷  " + S.tomanLabel(l)).font(appFont(13, l)).foregroundColor(Theme.muted)
+                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).onTapGesture { focused = nil }
             field(.toman, text: $toman, unit: S.toman(l))
         }
-        .padding(18)
+        .padding(.horizontal, 18).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, minHeight: rateCardHeight)
         .background(RoundedRectangle(cornerRadius: 24).fill(Theme.card)
             .overlay(RoundedRectangle(cornerRadius: 24).stroke(Theme.cardStroke, lineWidth: 1)))
     }
@@ -238,16 +246,36 @@ struct MainView: View {
         return HStack {
             TextField(l.num("0"), text: bound)
                 .keyboardType(f == .usd ? .decimalPad : .numberPad)
-                .font(appFont(22, l, bold: true))
+                .font(appFont(18, l, bold: true))
                 .foregroundColor(.white)
                 .focused($focused, equals: f)
-            Text(unit).font(appFont(15, l)).foregroundColor(Theme.muted)
+            Text(unit).font(appFont(14, l)).foregroundColor(Theme.muted)
         }
         .padding(.horizontal, 16)
-        .frame(height: 60)
+        .frame(height: 44)
         .background(Capsule().fill(Theme.field)
             .overlay(Capsule().stroke(focused == f ? Theme.green : Theme.fieldStroke, lineWidth: focused == f ? 1.5 : 1)))
-        .padding(.bottom, 7)
+        .padding(.bottom, 4)
+    }
+
+    /// Fixed box: what 1,000 Iraqi dinars are worth in toman, with the amount in Arabic words.
+    private var thousandBox: some View {
+        let ir = Rates.get(.iqd), tr = Rates.get(.toman)
+        let toman = ir > 0 && tr > 0 ? 1000 / ir * tr : 0
+        return VStack(spacing: 3) {
+            Text("\(S.per1000(l)) \(toman > 0 ? l.num(Num.whole(toman)) : "—") \(S.toman(l))")
+                .font(appFont(17, l, bold: true)).foregroundColor(.white).multilineTextAlignment(.center)
+            if toman > 0 {
+                Text(Words.toman(toman)).font(appFont(14, .ar)).foregroundColor(Theme.gold)
+                    .environment(\.layoutDirection, .rightToLeft)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12).padding(.horizontal, 16)
+        .background(RoundedRectangle(cornerRadius: 20).fill(Theme.card)
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.cardStroke, lineWidth: 1)))
+        .contentShape(Rectangle())
+        .onTapGesture { focused = nil }
     }
 
     private func convert() {

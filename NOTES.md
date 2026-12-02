@@ -11,12 +11,15 @@ The iPhone port of the Android app, with the same features:
 
 - **Rates card**: 🇮🇶 1 $ = X IQD · 🇮🇷 1 $ = X Toman · 🥇 Gold 21 (IQD per mithqal), with green ▲ / red ▼ for the last change. Tap a rate → its chart; long-press dinar or toman → type it by hand.
 - **Converter**: USD → IQD → Toman; typing in any box fills the other two.
-- **Charts**: Dinar / Toman / Gold tabs, Day / Week / Month / Year below the chart, change %, high/low, drag to read values (Swift Charts). Offline from saved history.
+- **Fixed box** under the converter: "1,000 IQD = X Toman" with the amount in Arabic words (e.g. "179 ألف و612 تومان"). The converter card matches the rates card's height.
+- **Price Index** page (مؤشر الأسعار, formerly "Charts"): Dinar / Toman / Gold tabs, Day / Week / Month / Year below the chart, change %, high/low, drag to read values (Swift Charts). Offline from saved history.
 - **Sharing**: share button (top) = text; 📷 next to "US Dollar" = picture of rates + converter (rendered with `ImageRenderer`).
-- **Languages**: EN / ع / فا menu at the top, instant right-to-left; Persian digits for Persian. About is in the same menu.
+- **Languages**: chosen in **Settings** (no longer on the home screen), instant right-to-left; Persian digits for Persian. About is at the bottom of Settings.
+- **Keyboard**: a **Done** button above the number keyboard; tapping labels/empty space or scrolling also closes it.
 - **Font**: Hooj (trial) for English and Arabic; Persian uses the system font.
-- **Settings**: auto update, interval 15 min / 30 min / 1 hour / 3 hours, notifications, sound, and Background App Refresh status with a button to iPhone Settings.
+- **Settings**: language, auto update, interval 15 min / 30 min / 1 hour / 3 hours, notifications, sound, and Background App Refresh status with a button to iPhone Settings.
 - **Notifications**: custom sound (`notify.caf`), only when a rate changes; each replaces the previous.
+- No in-app update on iPhone (agreed): new builds are installed again through the signing app.
 - **Widget** (small + medium): the three rates with arrows, update time, and a working ↻ button on iOS 17+.
 - Credit line: "Designed and programmed by AK".
 
@@ -33,7 +36,7 @@ The iPhone port of the Android app, with the same features:
 | `IQDIRR/Core.swift` | `Prefs`, `History` (JSON file in Application Support), `Backfill`, `Updater`, `Background` (BGTaskScheduler), `Notifier`, `ShareText` |
 | `IQDIRR/Resources/` | `hooj.otf` (font), `notify.caf` (sound, converted from the Android mp3) |
 | `IQDIRR/Assets.xcassets/` | App icon (1024 px, same artwork as Android) |
-| `Shared/` | Code used by both the app and the widget: `Lang.swift` (all texts EN/AR/FA, RTL, digits), `Num.swift`, `Fetchers.swift` (network, toman parser, iraqsm fetchers, saved rates + arrows) |
+| `Shared/` | Code used by both the app and the widget: `Lang.swift` (all texts EN/AR/FA, RTL, digits), `Num.swift`, `Words.swift` (Arabic number words), `Fetchers.swift` (network, toman parser, iraqsm fetchers, saved rates + arrows) |
 | `RatesWidget/RatesWidget.swift` | WidgetKit widget, its own fetching, refresh intent (iOS 17+) |
 | `README.md` | Short build/install overview |
 
@@ -80,7 +83,8 @@ Same sources as Android:
 
 ## Known issues / not yet verified
 
-- Built successfully but not yet tested on a device: check rates loading (toman especially), languages/RTL, chart drag, screenshot/text share, notification + sound, and that the signing app keeps the widget.
+- **Notifications arrive on some days and not others** (reported by the user): expected with iOS background refresh — it doesn't run after the app is swiped away, in Low Power Mode, or when iOS gives the app little time. The only reliable fix is server push (APNs), which needs the paid Apple Developer account — **the user decided not to pay; notifications on iPhone stay best-effort.**
+- Tested by the user and working (Dec 2026). Still worth re-checking after changes: check rates loading (toman especially), languages/RTL, chart drag, screenshot/text share, notification + sound, and that the signing app keeps the widget.
 - Manual rates typed in the app don't appear in the widget (separate storage, see above).
 - The widget's language is the iPhone's language, not the in-app choice.
 - Toman chart history (tgju) and live toman (arzdigital) may differ → visible step in the chart.
@@ -95,6 +99,7 @@ Same sources as Android:
 
 ## Changelog
 
+- **2026-12-02 · 1.1 (build 2)** — "Charts" renamed **Price Index**; fixed **1,000 IQD → toman** box with Arabic words; smaller converter matching the rates card; language + About moved to Settings; **keyboard fix** (Done button, tap outside / scroll to close).
 - **2026-11-29** — Added NOTES.md.
 - **2026-11-29** — Fixed first build error (`@State` declarations); first successful unsigned IPA build and `latest` release.
 - **2026-11-29** — Initial iPhone version: app, widget, charts, settings, languages, sharing, GitHub Actions IPA build.

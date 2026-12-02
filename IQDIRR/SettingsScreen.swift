@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import UserNotifications
+import WidgetKit
 
 /// Auto update, interval (15/30/60/180 min), notifications, sound, and iPhone's Background App Refresh.
 struct SettingsScreen: View {
@@ -11,6 +12,7 @@ struct SettingsScreen: View {
     @AppStorage("minutes") private var minutes = 60
     @Environment(\.dismiss) private var dismiss
     @State private var refreshOn = UIApplication.shared.backgroundRefreshStatus == .available
+    @State private var showAbout = false
     private var l: Lang { Lang(rawValue: langRaw) ?? .en }
 
     var body: some View {
@@ -22,6 +24,23 @@ struct SettingsScreen: View {
                             .font(.system(size: 17, weight: .bold)).foregroundColor(.white)
                     }
                     Text(S.settings(l)).font(appFont(20, l, bold: true)).foregroundColor(.white)
+                }
+
+                card {
+                    Text(S.language(l)).font(appFont(16, l)).foregroundColor(.white)
+                    HStack(spacing: 8) {
+                        ForEach(Lang.allCases) { lang in
+                            let on = lang == l
+                            Button { langRaw = lang.rawValue; WidgetCenter.shared.reloadAllTimelines() } label: {
+                                Text(lang.name).font(appFont(14, lang))
+                                    .foregroundColor(on ? Color(hex: 0x062A2A) : Theme.muted)
+                                    .frame(maxWidth: .infinity, minHeight: 40)
+                                    .background(Capsule().fill(on ? AnyShapeStyle(Theme.greenButton) : AnyShapeStyle(Theme.field))
+                                        .overlay(Capsule().stroke(on ? Color.clear : Theme.fieldStroke)))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                 }
 
                 card {
@@ -67,12 +86,21 @@ struct SettingsScreen: View {
                     }
                     .buttonStyle(.plain)
                 }
+
+                Button { showAbout = true } label: {
+                    Text("ⓘ  " + S.about(l)).font(appFont(14, l)).foregroundColor(Theme.muted)
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                }
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, 20).padding(.vertical, 16)
         }
         .background(Theme.screen.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .environment(\.layoutDirection, l.rtl ? .rightToLeft : .leftToRight)
+        .alert(S.about(l), isPresented: $showAbout) {
+            Button(S.ok(l), role: .cancel) {}
+        } message: { Text(S.aboutText(l)) }
         .onChange(of: auto) { _ in Background.schedule() }
         .onChange(of: notify) { on in if on { Notifier.requestPermission() } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
